@@ -1,0 +1,1325 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model addresses {
+  id                                           BigInt    @id @default(autoincrement()) @db.UnsignedBigInt
+  customer_id                                  BigInt    @db.UnsignedBigInt
+  label                                        String?   @db.VarChar(100)
+  recipient_name                               String    @db.VarChar(150)
+  phone                                        String?   @db.VarChar(50)
+  line1                                        String
+  line2                                        String?
+  city                                         String    @db.VarChar(120)
+  state                                        String?   @db.VarChar(120)
+  postal_code                                  String?   @db.VarChar(30)
+  country_code                                 String    @default("ID") @db.VarChar(2)
+  province_id                                  Int?      @db.UnsignedInt
+  district_id                                  Int?      @db.UnsignedInt
+  is_default_shipping                          Boolean   @default(false)
+  is_default_billing                           Boolean   @default(false)
+  created_at                                   DateTime? @db.Timestamp(0)
+  updated_at                                   DateTime? @db.Timestamp(0)
+  customers                                    customers @relation(fields: [customer_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "addresses_customer_id_foreign")
+  orders_orders_billing_address_idToaddresses  orders[]  @relation("orders_billing_address_idToaddresses")
+  orders_orders_shipping_address_idToaddresses orders[]  @relation("orders_shipping_address_idToaddresses")
+  shops                                        shops[]
+
+  @@index([customer_id, is_default_shipping], map: "addresses_customer_id_is_default_shipping_index")
+  @@index([district_id], map: "addresses_district_id_index")
+  @@index([province_id], map: "addresses_province_id_index")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model age_checks {
+  id          BigInt            @id @default(autoincrement()) @db.UnsignedBigInt
+  customer_id BigInt            @db.UnsignedBigInt
+  method      age_checks_method
+  result      age_checks_result
+  checked_at  DateTime          @default(now()) @db.Timestamp(0)
+  customers   customers         @relation(fields: [customer_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "age_checks_customer_id_foreign")
+
+  @@index([customer_id, result], map: "age_checks_customer_id_result_index")
+}
+
+model article_categories {
+  id                         BigInt                       @id @default(autoincrement()) @db.UnsignedBigInt
+  name                       String                       @db.VarChar(120)
+  slug                       String                       @unique(map: "article_categories_slug_unique") @db.VarChar(160)
+  description                String?                      @db.Text
+  parent_id                  BigInt?                      @db.UnsignedBigInt
+  seo_title                  String?                      @db.VarChar(60)
+  meta_description           String?                      @db.VarChar(160)
+  meta_keywords              Json?
+  is_active                  Boolean                      @default(true)
+  position                   Int                          @default(0) @db.UnsignedInt
+  created_at                 DateTime?                    @db.Timestamp(0)
+  updated_at                 DateTime?                    @db.Timestamp(0)
+  deleted_at                 DateTime?                    @db.Timestamp(0)
+  article_categories         article_categories?          @relation("article_categoriesToarticle_categories", fields: [parent_id], references: [id], onUpdate: NoAction, map: "article_categories_parent_id_foreign")
+  other_article_categories   article_categories[]         @relation("article_categoriesToarticle_categories")
+  article_content_categories article_content_categories[]
+  articles                   articles[]
+
+  @@index([parent_id, is_active], map: "article_categories_parent_id_is_active_index")
+  @@index([position], map: "article_categories_position_index")
+}
+
+model article_content_categories {
+  article_id         BigInt             @db.UnsignedBigInt
+  category_id        BigInt             @db.UnsignedBigInt
+  is_primary         Boolean            @default(false)
+  position           Int                @default(0) @db.UnsignedInt
+  created_at         DateTime?          @db.Timestamp(0)
+  updated_at         DateTime?          @db.Timestamp(0)
+  articles           articles           @relation(fields: [article_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "article_content_categories_article_id_foreign")
+  article_categories article_categories @relation(fields: [category_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "article_content_categories_category_id_foreign")
+
+  @@unique([article_id, category_id], map: "article_content_categories_article_id_category_id_unique")
+  @@index([category_id, position], map: "article_content_categories_category_id_position_index")
+}
+
+model articles {
+  id                         BigInt                       @id @default(autoincrement()) @db.UnsignedBigInt
+  title                      String                       @db.VarChar(160)
+  slug                       String                       @unique(map: "articles_slug_unique") @db.VarChar(160)
+  excerpt                    String?                      @db.Text
+  content                    Json
+  cover_url                  String?                      @db.VarChar(2048)
+  cover_alt                  String?                      @db.VarChar(200)
+  category_id                BigInt?                      @db.UnsignedBigInt
+  tags                       Json?
+  seo_title                  String?                      @db.VarChar(60)
+  canonical_url              String?                      @db.VarChar(2048)
+  meta_description           String?                      @db.VarChar(160)
+  meta_keywords              Json?
+  noindex                    Boolean                      @default(false)
+  nofollow                   Boolean                      @default(false)
+  status                     articles_status              @default(draft)
+  published_at               DateTime?                    @db.DateTime(0)
+  author_id                  BigInt?                      @db.UnsignedBigInt
+  created_at                 DateTime?                    @db.Timestamp(0)
+  updated_at                 DateTime?                    @db.Timestamp(0)
+  deleted_at                 DateTime?                    @db.Timestamp(0)
+  article_content_categories article_content_categories[]
+  users                      users?                       @relation(fields: [author_id], references: [id], onUpdate: NoAction, map: "articles_author_id_foreign")
+  article_categories         article_categories?          @relation(fields: [category_id], references: [id], onUpdate: NoAction, map: "articles_category_id_foreign")
+
+  @@index([author_id], map: "articles_author_id_index")
+  @@index([category_id], map: "articles_category_id_index")
+  @@index([status, published_at], map: "articles_status_published_at_index")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model brands {
+  id         BigInt     @id @default(autoincrement()) @db.UnsignedBigInt
+  name       String     @unique(map: "brands_name_unique")
+  slug       String     @unique(map: "brands_slug_unique")
+  created_at DateTime?  @db.Timestamp(0)
+  updated_at DateTime?  @db.Timestamp(0)
+  products   products[]
+}
+
+model cache {
+  key        String @id @db.VarChar(255)
+  value      String @db.MediumText
+  expiration Int
+}
+
+model cache_locks {
+  key        String @id @db.VarChar(255)
+  owner      String @db.VarChar(255)
+  expiration Int
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model cart_items {
+  id                BigInt          @id @default(autoincrement()) @db.UnsignedBigInt
+  cart_id           BigInt          @db.UnsignedBigInt
+  vendor_listing_id BigInt          @db.UnsignedBigInt
+  qty               Int
+  price_snapshot    Decimal         @db.Decimal(18, 2)
+  variant_snapshot  Json?
+  created_at        DateTime?       @db.Timestamp(0)
+  updated_at        DateTime?       @db.Timestamp(0)
+  carts             carts           @relation(fields: [cart_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "cart_items_cart_id_foreign")
+  vendor_listings   vendor_listings @relation(fields: [vendor_listing_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "cart_items_vendor_listing_id_foreign")
+
+  @@index([cart_id], map: "cart_items_cart_id_index")
+  @@index([cart_id], map: "idx_cart_items_cart")
+  @@index([vendor_listing_id], map: "idx_cart_items_listing")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model carts {
+  id          BigInt       @id @default(autoincrement()) @db.UnsignedBigInt
+  customer_id BigInt?      @db.UnsignedBigInt
+  session_id  String?      @db.VarChar(100)
+  created_at  DateTime?    @db.Timestamp(0)
+  updated_at  DateTime?    @db.Timestamp(0)
+  cart_items  cart_items[]
+
+  @@index([customer_id, session_id], map: "carts_customer_id_session_id_index")
+  @@index([customer_id], map: "idx_carts_customer")
+  @@index([session_id], map: "idx_carts_session")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model categories {
+  id                BigInt       @id @default(autoincrement()) @db.UnsignedBigInt
+  parent_id         BigInt?      @db.UnsignedBigInt
+  name              String
+  slug              String       @unique(map: "categories_slug_unique")
+  path              String       @db.VarChar(255)
+  is_age_restricted Boolean      @default(true)
+  created_at        DateTime?    @db.Timestamp(0)
+  updated_at        DateTime?    @db.Timestamp(0)
+  categories        categories?  @relation("categoriesTocategories", fields: [parent_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "categories_parent_id_foreign")
+  other_categories  categories[] @relation("categoriesTocategories")
+  products          products[]
+
+  @@index([parent_id, slug], map: "categories_parent_id_slug_index")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model coupons {
+  id         BigInt             @id @default(autoincrement()) @db.UnsignedBigInt
+  code       String             @unique(map: "coupons_code_unique") @db.VarChar(50)
+  type       coupons_type
+  value      Decimal            @db.Decimal(18, 2)
+  applies_to coupons_applies_to @default(platform)
+  shop_id    BigInt?            @db.UnsignedBigInt
+  min_order  Decimal?           @db.Decimal(18, 2)
+  max_uses   Int?
+  used       Int                @default(0)
+  starts_at  DateTime?          @db.Timestamp(0)
+  ends_at    DateTime?          @db.Timestamp(0)
+  status     coupons_status     @default(active)
+  created_at DateTime?          @db.Timestamp(0)
+  updated_at DateTime?          @db.Timestamp(0)
+  shops      shops?             @relation(fields: [shop_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "coupons_shop_id_foreign")
+
+  @@index([applies_to, shop_id, status], map: "coupons_applies_to_shop_id_status_index")
+  @@index([shop_id], map: "coupons_shop_id_foreign")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model customers {
+  id              BigInt            @id @default(autoincrement()) @db.UnsignedBigInt
+  customer_code   String            @unique(map: "customers_customer_code_unique") @db.VarChar(255)
+  name            String            @db.VarChar(150)
+  email           String            @unique(map: "customers_email_unique")
+  phone           String?           @db.VarChar(50)
+  dob             DateTime?         @db.Date
+  password        String            @db.VarChar(255)
+  status          customers_status  @default(active)
+  remember_token  String?           @db.VarChar(100)
+  created_at      DateTime?         @db.Timestamp(0)
+  updated_at      DateTime?         @db.Timestamp(0)
+  addresses       addresses[]
+  age_checks      age_checks[]
+  kyc_profiles    kyc_profiles[]
+  mlm_members     mlm_members[]
+  orders          orders[]
+  product_reviews product_reviews[]
+  topups          topups[]
+  vendors         vendors[]
+  wishlists       wishlists[]
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model escrows {
+  id                BigInt          @id @default(autoincrement()) @db.UnsignedBigInt
+  order_shop_id     BigInt          @db.UnsignedBigInt
+  wallet_account_id BigInt          @db.UnsignedBigInt
+  amount_held       Decimal         @default(0.00) @db.Decimal(18, 2)
+  status            escrows_status  @default(held)
+  created_at        DateTime?       @db.Timestamp(0)
+  updated_at        DateTime?       @db.Timestamp(0)
+  order_shops       order_shops     @relation(fields: [order_shop_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "escrows_order_shop_id_foreign")
+  wallet_accounts   wallet_accounts @relation(fields: [wallet_account_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "escrows_wallet_account_id_foreign")
+
+  @@unique([order_shop_id, wallet_account_id], map: "escrows_order_shop_id_wallet_account_id_unique")
+  @@index([wallet_account_id], map: "escrows_wallet_account_id_foreign")
+}
+
+model failed_jobs {
+  id         BigInt   @id @default(autoincrement()) @db.UnsignedBigInt
+  uuid       String   @unique(map: "failed_jobs_uuid_unique") @db.VarChar(255)
+  connection String   @db.Text
+  queue      String   @db.Text
+  payload    String   @db.LongText
+  exception  String   @db.LongText
+  failed_at  DateTime @default(now()) @db.Timestamp(0)
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model inventory_movements {
+  id                BigInt                   @id @default(autoincrement()) @db.UnsignedBigInt
+  vendor_listing_id BigInt                   @db.UnsignedBigInt
+  type              inventory_movements_type
+  qty               Int
+  ref_type          String?                  @db.VarChar(50)
+  ref_id            BigInt?                  @db.UnsignedBigInt
+  note              String?                  @db.Text
+  created_at        DateTime                 @default(now()) @db.Timestamp(0)
+  vendor_listings   vendor_listings          @relation(fields: [vendor_listing_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "inventory_movements_vendor_listing_id_foreign")
+
+  @@index([vendor_listing_id, type], map: "inventory_movements_vendor_listing_id_type_index")
+}
+
+model job_batches {
+  id             String  @id @db.VarChar(255)
+  name           String  @db.VarChar(255)
+  total_jobs     Int
+  pending_jobs   Int
+  failed_jobs    Int
+  failed_job_ids String  @db.LongText
+  options        String? @db.MediumText
+  cancelled_at   Int?
+  created_at     Int
+  finished_at    Int?
+}
+
+model jobs {
+  id           BigInt @id @default(autoincrement()) @db.UnsignedBigInt
+  queue        String @db.VarChar(255)
+  payload      String @db.LongText
+  attempts     Int    @db.UnsignedTinyInt
+  reserved_at  Int?   @db.UnsignedInt
+  available_at Int    @db.UnsignedInt
+  created_at   Int    @db.UnsignedInt
+
+  @@index([queue], map: "jobs_queue_index")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model kyc_profiles {
+  id              BigInt               @id @default(autoincrement()) @db.UnsignedBigInt
+  customer_id     BigInt               @db.UnsignedBigInt
+  id_type         kyc_profiles_id_type
+  id_number       String               @db.VarChar(100)
+  full_name_on_id String
+  status          kyc_profiles_status  @default(pending)
+  verified_at     DateTime?            @db.Timestamp(0)
+  notes           String?              @db.Text
+  created_at      DateTime?            @db.Timestamp(0)
+  updated_at      DateTime?            @db.Timestamp(0)
+  customers       customers            @relation(fields: [customer_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "kyc_profiles_customer_id_foreign")
+
+  @@index([customer_id, status], map: "kyc_profiles_customer_id_status_index")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model ledger_entries {
+  id                    BigInt                   @id @default(autoincrement()) @db.UnsignedBigInt
+  ledger_transaction_id BigInt                   @db.UnsignedBigInt
+  account_id            BigInt                   @db.UnsignedBigInt
+  direction             ledger_entries_direction
+  amount                Decimal                  @db.Decimal(18, 2)
+  balance_after         Decimal?                 @db.Decimal(18, 2)
+  memo                  String?                  @db.VarChar(255)
+  created_at            DateTime                 @default(now()) @db.Timestamp(0)
+  wallet_accounts       wallet_accounts          @relation(fields: [account_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "ledger_entries_account_id_foreign")
+  ledger_transactions   ledger_transactions      @relation(fields: [ledger_transaction_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "ledger_entries_ledger_transaction_id_foreign")
+
+  @@index([account_id, created_at], map: "ledger_entries_account_id_created_at_index")
+  @@index([ledger_transaction_id], map: "ledger_entries_ledger_transaction_id_foreign")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model ledger_transactions {
+  id             BigInt                     @id @default(autoincrement()) @db.UnsignedBigInt
+  type           ledger_transactions_type
+  status         ledger_transactions_status @default(pending)
+  ref_type       String?                    @db.VarChar(50)
+  ref_id         BigInt?                    @db.UnsignedBigInt
+  occurred_at    DateTime                   @db.DateTime(0)
+  created_at     DateTime?                  @db.Timestamp(0)
+  updated_at     DateTime?                  @db.Timestamp(0)
+  ledger_entries ledger_entries[]
+
+  @@index([type, status, occurred_at], map: "ledger_transactions_type_status_occurred_at_index")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model media {
+  id         BigInt           @id @default(autoincrement()) @db.UnsignedBigInt
+  owner_type media_owner_type
+  owner_id   BigInt           @db.UnsignedBigInt
+  url        String           @db.VarChar(1024)
+  alt        String?
+  position   Int              @default(0)
+  created_at DateTime?        @db.Timestamp(0)
+  updated_at DateTime?        @db.Timestamp(0)
+
+  @@index([owner_type, owner_id], map: "idx_media_owner")
+  @@index([owner_type, owner_id], map: "media_owner_type_owner_id_index")
+}
+
+model migrations {
+  id        Int    @id @default(autoincrement()) @db.UnsignedInt
+  migration String @db.VarChar(255)
+  batch     Int
+}
+
+model mlm_commissions {
+  id                                                      BigInt                 @id @default(autoincrement()) @db.UnsignedBigInt
+  mlm_member_id                                           BigInt                 @db.UnsignedBigInt
+  order_id                                                BigInt?                @db.UnsignedBigInt
+  commission_type                                         String                 @db.VarChar(50)
+  amount                                                  Decimal                @db.Decimal(15, 2)
+  from_level                                              Int?
+  from_member_id                                          BigInt?                @db.UnsignedBigInt
+  description                                             String?                @db.Text
+  status                                                  mlm_commissions_status @default(pending)
+  earned_at                                               DateTime               @default(now()) @db.Timestamp(0)
+  paid_at                                                 DateTime?              @db.Timestamp(0)
+  created_at                                              DateTime?              @db.Timestamp(0)
+  updated_at                                              DateTime?              @db.Timestamp(0)
+  mlm_members_mlm_commissions_from_member_idTomlm_members mlm_members?           @relation("mlm_commissions_from_member_idTomlm_members", fields: [from_member_id], references: [id], onUpdate: NoAction, map: "mlm_commissions_from_member_id_foreign")
+  mlm_members_mlm_commissions_mlm_member_idTomlm_members  mlm_members            @relation("mlm_commissions_mlm_member_idTomlm_members", fields: [mlm_member_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "mlm_commissions_mlm_member_id_foreign")
+  orders                                                  orders?                @relation(fields: [order_id], references: [id], onUpdate: NoAction, map: "mlm_commissions_order_id_foreign")
+
+  @@index([from_member_id], map: "mlm_commissions_from_member_id_foreign")
+  @@index([mlm_member_id, status], map: "mlm_commissions_mlm_member_id_status_index")
+  @@index([order_id], map: "mlm_commissions_order_id_index")
+}
+
+model mlm_member_ranks {
+  id            BigInt      @id @default(autoincrement()) @db.UnsignedBigInt
+  mlm_member_id BigInt      @db.UnsignedBigInt
+  mlm_rank_id   BigInt      @db.UnsignedBigInt
+  achieved_at   DateTime    @default(now()) @db.Timestamp(0)
+  expired_at    DateTime?   @db.Timestamp(0)
+  is_current    Boolean     @default(true)
+  created_at    DateTime?   @db.Timestamp(0)
+  updated_at    DateTime?   @db.Timestamp(0)
+  mlm_members   mlm_members @relation(fields: [mlm_member_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "mlm_member_ranks_mlm_member_id_foreign")
+  mlm_ranks     mlm_ranks   @relation(fields: [mlm_rank_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "mlm_member_ranks_mlm_rank_id_foreign")
+
+  @@index([mlm_member_id, is_current], map: "mlm_member_ranks_mlm_member_id_is_current_index")
+  @@index([mlm_rank_id], map: "mlm_member_ranks_mlm_rank_id_foreign")
+}
+
+model mlm_members {
+  id                                                          BigInt             @id @default(autoincrement()) @db.UnsignedBigInt
+  customer_id                                                 BigInt             @db.UnsignedBigInt
+  sponsor_id                                                  BigInt?            @db.UnsignedBigInt
+  level                                                       Int                @default(1)
+  total_downlines                                             Int                @default(0)
+  total_commission_earned                                     Decimal            @default(0.00) @db.Decimal(15, 2)
+  pending_commission                                          Decimal            @default(0.00) @db.Decimal(15, 2)
+  status                                                      mlm_members_status @default(active)
+  joined_at                                                   DateTime           @default(now()) @db.Timestamp(0)
+  created_at                                                  DateTime?          @db.Timestamp(0)
+  updated_at                                                  DateTime?          @db.Timestamp(0)
+  deleted_at                                                  DateTime?          @db.Timestamp(0)
+  mlm_commissions_mlm_commissions_from_member_idTomlm_members mlm_commissions[]  @relation("mlm_commissions_from_member_idTomlm_members")
+  mlm_commissions_mlm_commissions_mlm_member_idTomlm_members  mlm_commissions[]  @relation("mlm_commissions_mlm_member_idTomlm_members")
+  mlm_member_ranks                                            mlm_member_ranks[]
+  customers                                                   customers          @relation(fields: [customer_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "mlm_members_customer_id_foreign")
+  mlm_members                                                 mlm_members?       @relation("mlm_membersTomlm_members", fields: [sponsor_id], references: [id], onUpdate: NoAction, map: "mlm_members_sponsor_id_foreign")
+  other_mlm_members                                           mlm_members[]      @relation("mlm_membersTomlm_members")
+  mlm_referrals_mlm_referrals_downline_member_idTomlm_members mlm_referrals[]    @relation("mlm_referrals_downline_member_idTomlm_members")
+  mlm_referrals_mlm_referrals_sponsor_member_idTomlm_members  mlm_referrals[]    @relation("mlm_referrals_sponsor_member_idTomlm_members")
+
+  @@index([customer_id, status], map: "mlm_members_customer_id_status_index")
+  @@index([sponsor_id], map: "mlm_members_sponsor_id_index")
+}
+
+model mlm_ranks {
+  id               BigInt             @id @default(autoincrement()) @db.UnsignedBigInt
+  name             String             @db.VarChar(100)
+  slug             String             @unique(map: "mlm_ranks_slug_unique") @db.VarChar(100)
+  description      String?            @db.Text
+  min_downlines    Int                @default(0)
+  min_sales        Decimal            @default(0.00) @db.Decimal(15, 2)
+  commission_rate  Decimal            @default(0.00) @db.Decimal(5, 2)
+  benefits         Json?
+  order            Int                @default(0)
+  is_active        Boolean            @default(true)
+  created_at       DateTime?          @db.Timestamp(0)
+  updated_at       DateTime?          @db.Timestamp(0)
+  mlm_member_ranks mlm_member_ranks[]
+}
+
+model mlm_referrals {
+  id                                                        BigInt      @id @default(autoincrement()) @db.UnsignedBigInt
+  sponsor_member_id                                         BigInt      @db.UnsignedBigInt
+  downline_member_id                                        BigInt      @db.UnsignedBigInt
+  level                                                     Int
+  referred_at                                               DateTime    @default(now()) @db.Timestamp(0)
+  created_at                                                DateTime?   @db.Timestamp(0)
+  updated_at                                                DateTime?   @db.Timestamp(0)
+  mlm_members_mlm_referrals_downline_member_idTomlm_members mlm_members @relation("mlm_referrals_downline_member_idTomlm_members", fields: [downline_member_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "mlm_referrals_downline_member_id_foreign")
+  mlm_members_mlm_referrals_sponsor_member_idTomlm_members  mlm_members @relation("mlm_referrals_sponsor_member_idTomlm_members", fields: [sponsor_member_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "mlm_referrals_sponsor_member_id_foreign")
+
+  @@unique([sponsor_member_id, downline_member_id], map: "mlm_referrals_sponsor_member_id_downline_member_id_unique")
+  @@index([downline_member_id], map: "mlm_referrals_downline_member_id_foreign")
+  @@index([sponsor_member_id, level], map: "mlm_referrals_sponsor_member_id_level_index")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model order_items {
+  id                 BigInt            @id @default(autoincrement()) @db.UnsignedBigInt
+  order_shop_id      BigInt            @db.UnsignedBigInt
+  product_variant_id BigInt            @db.UnsignedBigInt
+  vendor_listing_id  BigInt            @db.UnsignedBigInt
+  name               String
+  sku                String            @db.VarChar(100)
+  qty                Int
+  unit_price         Decimal           @db.Decimal(18, 2)
+  discount_amount    Decimal           @default(0.00) @db.Decimal(18, 2)
+  tax_amount         Decimal           @default(0.00) @db.Decimal(18, 2)
+  total              Decimal           @db.Decimal(18, 2)
+  attributes         Json?
+  created_at         DateTime?         @db.Timestamp(0)
+  updated_at         DateTime?         @db.Timestamp(0)
+  order_shops        order_shops       @relation(fields: [order_shop_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "order_items_order_shop_id_foreign")
+  product_variants   product_variants  @relation(fields: [product_variant_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "order_items_product_variant_id_foreign")
+  vendor_listings    vendor_listings   @relation(fields: [vendor_listing_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "order_items_vendor_listing_id_foreign")
+  product_reviews    product_reviews[]
+  refunds            refunds[]
+  returns            returns[]
+  shipment_items     shipment_items[]
+
+  @@index([name], map: "idx_order_items_name")
+  @@index([order_shop_id], map: "idx_order_items_shop")
+  @@index([product_variant_id], map: "idx_order_items_variant")
+  @@index([order_shop_id], map: "order_items_order_shop_id_index")
+  @@index([vendor_listing_id], map: "order_items_vendor_listing_id_foreign")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model order_shops {
+  id             BigInt             @id @default(autoincrement()) @db.UnsignedBigInt
+  order_id       BigInt             @db.UnsignedBigInt
+  shop_id        BigInt             @db.UnsignedBigInt
+  subtotal       Decimal            @db.Decimal(18, 2)
+  shipping_cost  Decimal            @default(0.00) @db.Decimal(18, 2)
+  discount_total Decimal            @default(0.00) @db.Decimal(18, 2)
+  tax_total      Decimal            @default(0.00) @db.Decimal(18, 2)
+  commission_fee Decimal            @default(0.00) @db.Decimal(18, 2)
+  status         order_shops_status @default(awaiting_payment)
+  escrow_id      BigInt?            @db.UnsignedBigInt
+  created_at     DateTime?          @db.Timestamp(0)
+  updated_at     DateTime?          @db.Timestamp(0)
+  escrows        escrows[]
+  order_items    order_items[]
+  orders         orders             @relation(fields: [order_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "order_shops_order_id_foreign")
+  shops          shops              @relation(fields: [shop_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "order_shops_shop_id_foreign")
+  payouts        payouts[]
+  refunds        refunds[]
+  shipments      shipments[]
+
+  @@index([order_id], map: "idx_order_shops_order")
+  @@index([shop_id], map: "idx_order_shops_shop")
+  @@index([status], map: "idx_order_shops_status")
+  @@index([order_id, shop_id], map: "order_shops_order_id_shop_id_index")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model orders {
+  id                                              BigInt                @id @default(autoincrement()) @db.UnsignedBigInt
+  customer_id                                     BigInt                @db.UnsignedBigInt
+  order_no                                        String                @unique(map: "orders_order_no_unique") @db.VarChar(50)
+  shipping_address_id                             BigInt                @db.UnsignedBigInt
+  billing_address_id                              BigInt?               @db.UnsignedBigInt
+  subtotal                                        Decimal               @db.Decimal(18, 2)
+  shipping_total                                  Decimal               @default(0.00) @db.Decimal(18, 2)
+  discount_total                                  Decimal               @default(0.00) @db.Decimal(18, 2)
+  tax_total                                       Decimal               @default(0.00) @db.Decimal(18, 2)
+  grand_total                                     Decimal               @db.Decimal(18, 2)
+  payment_method                                  orders_payment_method
+  payment_status                                  orders_payment_status @default(unpaid)
+  status                                          orders_status         @default(pending)
+  created_at                                      DateTime?             @db.Timestamp(0)
+  updated_at                                      DateTime?             @db.Timestamp(0)
+  mlm_commissions                                 mlm_commissions[]
+  order_shops                                     order_shops[]
+  addresses_orders_billing_address_idToaddresses  addresses?            @relation("orders_billing_address_idToaddresses", fields: [billing_address_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "orders_billing_address_id_foreign")
+  customers                                       customers             @relation(fields: [customer_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "orders_customer_id_foreign")
+  addresses_orders_shipping_address_idToaddresses addresses             @relation("orders_shipping_address_idToaddresses", fields: [shipping_address_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "orders_shipping_address_id_foreign")
+
+  @@index([customer_id, status, payment_status, created_at], map: "idx_orders_list")
+  @@index([order_no], map: "idx_orders_no")
+  @@index([billing_address_id], map: "orders_billing_address_id_foreign")
+  @@index([customer_id, status], map: "orders_customer_id_status_index")
+  @@index([shipping_address_id], map: "orders_shipping_address_id_foreign")
+}
+
+model password_reset_tokens {
+  email      String    @id @db.VarChar(255)
+  token      String    @db.VarChar(255)
+  created_at DateTime? @db.Timestamp(0)
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model payouts {
+  id                BigInt          @id @default(autoincrement()) @db.UnsignedBigInt
+  order_shop_id     BigInt          @db.UnsignedBigInt
+  wallet_account_id BigInt          @db.UnsignedBigInt
+  gross_amount      Decimal         @db.Decimal(18, 2)
+  fee_platform      Decimal         @default(0.00) @db.Decimal(18, 2)
+  net_amount        Decimal         @db.Decimal(18, 2)
+  status            payouts_status  @default(scheduled)
+  paid_at           DateTime?       @db.Timestamp(0)
+  created_at        DateTime?       @db.Timestamp(0)
+  updated_at        DateTime?       @db.Timestamp(0)
+  order_shops       order_shops     @relation(fields: [order_shop_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "payouts_order_shop_id_foreign")
+  wallet_accounts   wallet_accounts @relation(fields: [wallet_account_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "payouts_wallet_account_id_foreign")
+
+  @@index([order_shop_id, status], map: "payouts_order_shop_id_status_index")
+  @@index([wallet_account_id], map: "payouts_wallet_account_id_foreign")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model product_accessories {
+  product_id     BigInt                             @id @db.UnsignedBigInt
+  accessory_type product_accessories_accessory_type
+  atomizer_type  product_accessories_atomizer_type?
+  products       products                           @relation(fields: [product_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "product_accessories_product_id_foreign")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model product_devices {
+  product_id              BigInt                                   @id @db.UnsignedBigInt
+  form_factor             product_devices_form_factor
+  battery_type            product_devices_battery_type?
+  battery_size_mah        Int?
+  external_battery_format product_devices_external_battery_format?
+  watt_min                Int?                                     @db.SmallInt
+  watt_max                Int?                                     @db.SmallInt
+  charger_type            product_devices_charger_type?
+  products                products                                 @relation(fields: [product_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "product_devices_product_id_foreign")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model product_liquids {
+  product_id      BigInt                          @id @db.UnsignedBigInt
+  intended_device product_liquids_intended_device @default(both)
+  flavor_family   product_liquids_flavor_family
+  bottle_size_ml  Int?                            @db.SmallInt
+  products        products                        @relation(fields: [product_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "product_liquids_product_id_foreign")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model product_relations {
+  id                                                      BigInt                          @id @default(autoincrement()) @db.UnsignedBigInt
+  product_id                                              BigInt                          @db.UnsignedBigInt
+  related_product_id                                      BigInt                          @db.UnsignedBigInt
+  relation_type                                           product_relations_relation_type
+  created_at                                              DateTime?                       @db.Timestamp(0)
+  updated_at                                              DateTime?                       @db.Timestamp(0)
+  products_product_relations_product_idToproducts         products                        @relation("product_relations_product_idToproducts", fields: [product_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "product_relations_product_id_foreign")
+  products_product_relations_related_product_idToproducts products                        @relation("product_relations_related_product_idToproducts", fields: [related_product_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "product_relations_related_product_id_foreign")
+
+  @@index([product_id, relation_type], map: "product_relations_product_id_relation_type_index")
+  @@index([related_product_id], map: "product_relations_related_product_id_foreign")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model product_restrictions {
+  id           BigInt    @id @default(autoincrement()) @db.UnsignedBigInt
+  product_id   BigInt    @db.UnsignedBigInt
+  country_code String    @default("ID") @db.VarChar(2)
+  state        String?   @db.VarChar(120)
+  city         String?   @db.VarChar(120)
+  min_age      Int       @default(18) @db.TinyInt
+  is_banned    Boolean   @default(false)
+  created_at   DateTime? @db.Timestamp(0)
+  updated_at   DateTime? @db.Timestamp(0)
+  products     products  @relation(fields: [product_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "product_restrictions_product_id_foreign")
+
+  @@index([product_id, country_code, state, city], map: "product_restrictions_product_id_country_code_state_city_index")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model product_reviews {
+  id            BigInt      @id @default(autoincrement()) @db.UnsignedBigInt
+  order_item_id BigInt      @db.UnsignedBigInt
+  customer_id   BigInt      @db.UnsignedBigInt
+  rating        Int         @db.TinyInt
+  comment       String?     @db.Text
+  created_at    DateTime    @default(now()) @db.Timestamp(0)
+  customers     customers   @relation(fields: [customer_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "product_reviews_customer_id_foreign")
+  order_items   order_items @relation(fields: [order_item_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "product_reviews_order_item_id_foreign")
+
+  @@index([customer_id, rating], map: "product_reviews_customer_id_rating_index")
+  @@index([order_item_id], map: "product_reviews_order_item_id_foreign")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model product_variants {
+  id                  BigInt                          @id @default(autoincrement()) @db.UnsignedBigInt
+  product_id          BigInt                          @db.UnsignedBigInt
+  sku                 String                          @unique(map: "product_variants_sku_unique") @db.VarChar(100)
+  barcode             String?                         @db.VarChar(100)
+  name                String
+  color               String?                         @db.VarChar(64)
+  capacity_ml         Decimal?                        @db.Decimal(6, 2)
+  nicotine_type       product_variants_nicotine_type?
+  nicotine_mg         Int?                            @db.SmallInt
+  vg_ratio            Int?                            @db.TinyInt
+  pg_ratio            Int?                            @db.TinyInt
+  coil_resistance_ohm Decimal?                        @db.Decimal(5, 2)
+  puff_count          Int?
+  specs               Json?
+  is_active           Boolean                         @default(true)
+  created_at          DateTime?                       @db.Timestamp(0)
+  updated_at          DateTime?                       @db.Timestamp(0)
+  deleted_at          DateTime?                       @db.Timestamp(0)
+  order_items         order_items[]
+  products            products                        @relation(fields: [product_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "product_variants_product_id_foreign")
+  vendor_listings     vendor_listings[]
+
+  @@index([nicotine_type, nicotine_mg], map: "product_variants_nicotine_type_nicotine_mg_index")
+  @@index([product_id, is_active], map: "product_variants_product_id_is_active_index")
+  @@index([vg_ratio, pg_ratio], map: "product_variants_vg_ratio_pg_ratio_index")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model products {
+  id                                                               BigInt                 @id @default(autoincrement()) @db.UnsignedBigInt
+  brand_id                                                         BigInt?                @db.UnsignedBigInt
+  primary_category_id                                              BigInt                 @db.UnsignedBigInt
+  type                                                             products_type
+  name                                                             String
+  slug                                                             String                 @unique(map: "products_slug_unique")
+  description                                                      String?                @db.MediumText
+  is_active                                                        Boolean                @default(true)
+  is_age_restricted                                                Boolean                @default(true)
+  specs                                                            Json?
+  created_at                                                       DateTime?              @db.Timestamp(0)
+  updated_at                                                       DateTime?              @db.Timestamp(0)
+  deleted_at                                                       DateTime?              @db.Timestamp(0)
+  product_accessories                                              product_accessories?
+  product_devices                                                  product_devices?
+  product_liquids                                                  product_liquids?
+  product_relations_product_relations_product_idToproducts         product_relations[]    @relation("product_relations_product_idToproducts")
+  product_relations_product_relations_related_product_idToproducts product_relations[]    @relation("product_relations_related_product_idToproducts")
+  product_restrictions                                             product_restrictions[]
+  product_variants                                                 product_variants[]
+  brands                                                           brands?                @relation(fields: [brand_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "products_brand_id_foreign")
+  categories                                                       categories             @relation(fields: [primary_category_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "products_primary_category_id_foreign")
+
+  @@index([brand_id], map: "products_brand_id_foreign")
+  @@index([primary_category_id], map: "products_primary_category_id_foreign")
+  @@index([type, is_active], map: "products_type_is_active_index")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model refunds {
+  id            BigInt         @id @default(autoincrement()) @db.UnsignedBigInt
+  order_shop_id BigInt?        @db.UnsignedBigInt
+  order_item_id BigInt?        @db.UnsignedBigInt
+  amount        Decimal        @db.Decimal(18, 2)
+  reason        String?        @db.Text
+  status        refunds_status @default(pending)
+  created_at    DateTime?      @db.Timestamp(0)
+  updated_at    DateTime?      @db.Timestamp(0)
+  order_items   order_items?   @relation(fields: [order_item_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "refunds_order_item_id_foreign")
+  order_shops   order_shops?   @relation(fields: [order_shop_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "refunds_order_shop_id_foreign")
+
+  @@index([order_item_id], map: "refunds_order_item_id_foreign")
+  @@index([order_shop_id, order_item_id, status], map: "refunds_order_shop_id_order_item_id_status_index")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model returns {
+  id               BigInt         @id @default(autoincrement()) @db.UnsignedBigInt
+  order_item_id    BigInt         @db.UnsignedBigInt
+  reason           String?        @db.Text
+  status           returns_status @default(requested)
+  qty              Int
+  amount_requested Decimal        @db.Decimal(18, 2)
+  amount_refunded  Decimal?       @db.Decimal(18, 2)
+  created_at       DateTime?      @db.Timestamp(0)
+  updated_at       DateTime?      @db.Timestamp(0)
+  order_items      order_items    @relation(fields: [order_item_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "returns_order_item_id_foreign")
+
+  @@index([order_item_id, status], map: "returns_order_item_id_status_index")
+}
+
+model sessions {
+  id            String  @id @db.VarChar(255)
+  user_id       BigInt? @db.UnsignedBigInt
+  ip_address    String? @db.VarChar(45)
+  user_agent    String? @db.Text
+  payload       String  @db.LongText
+  last_activity Int
+
+  @@index([last_activity], map: "sessions_last_activity_index")
+  @@index([user_id], map: "sessions_user_id_index")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model shipment_items {
+  shipment_id   BigInt      @db.UnsignedBigInt
+  order_item_id BigInt      @db.UnsignedBigInt
+  qty           Int
+  order_items   order_items @relation(fields: [order_item_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "shipment_items_order_item_id_foreign")
+  shipments     shipments   @relation(fields: [shipment_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "shipment_items_shipment_id_foreign")
+
+  @@id([shipment_id, order_item_id])
+  @@index([order_item_id], map: "shipment_items_order_item_id_foreign")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model shipments {
+  id             BigInt           @id @default(autoincrement()) @db.UnsignedBigInt
+  order_shop_id  BigInt           @db.UnsignedBigInt
+  courier_code   String           @db.VarChar(50)
+  service_name   String?          @db.VarChar(100)
+  tracking_no    String?          @db.VarChar(100)
+  shipped_at     DateTime?        @db.Timestamp(0)
+  delivered_at   DateTime?        @db.Timestamp(0)
+  status         shipments_status @default(pending)
+  created_at     DateTime?        @db.Timestamp(0)
+  updated_at     DateTime?        @db.Timestamp(0)
+  shipment_items shipment_items[]
+  order_shops    order_shops      @relation(fields: [order_shop_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "shipments_order_shop_id_foreign")
+
+  @@index([order_shop_id, status], map: "shipments_order_shop_id_status_index")
+}
+
+model shop_addresses {
+  id             BigInt    @id @default(autoincrement()) @db.UnsignedBigInt
+  shop_id        BigInt    @db.UnsignedBigInt
+  recipient_name String    @db.VarChar(255)
+  phone          String    @db.VarChar(255)
+  line1          String    @db.VarChar(255)
+  line2          String?   @db.VarChar(255)
+  city           String    @db.VarChar(255)
+  state          String    @db.VarChar(255)
+  postal_code    String    @db.VarChar(255)
+  country_code   String    @db.VarChar(255)
+  province_id    Int
+  district_id    Int
+  created_at     DateTime? @db.Timestamp(0)
+  updated_at     DateTime? @db.Timestamp(0)
+  shops          shops     @relation(fields: [shop_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "shop_addresses_shop_id_foreign")
+
+  @@index([shop_id], map: "shop_addresses_shop_id_foreign")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model shops {
+  id                BigInt            @id @default(autoincrement()) @db.UnsignedBigInt
+  vendor_id         BigInt            @db.UnsignedBigInt
+  name              String
+  slug              String            @unique(map: "shops_slug_unique")
+  description       String?           @db.Text
+  pickup_address_id BigInt?           @db.UnsignedBigInt
+  rating_avg        Decimal           @default(0.00) @db.Decimal(3, 2)
+  status            shops_status      @default(open)
+  created_at        DateTime?         @db.Timestamp(0)
+  updated_at        DateTime?         @db.Timestamp(0)
+  coupons           coupons[]
+  order_shops       order_shops[]
+  shop_addresses    shop_addresses[]
+  addresses         addresses?        @relation(fields: [pickup_address_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "shops_pickup_address_id_foreign")
+  vendors           vendors           @relation(fields: [vendor_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "shops_vendor_id_foreign")
+  vendor_listings   vendor_listings[]
+
+  @@index([pickup_address_id], map: "shops_pickup_address_id_foreign")
+  @@index([vendor_id, status], map: "shops_vendor_id_status_index")
+}
+
+model subscribers {
+  id              BigInt    @id @default(autoincrement()) @db.UnsignedBigInt
+  email           String    @unique(map: "subscribers_email_unique") @db.VarChar(255)
+  is_active       Boolean   @default(true)
+  subscribed_at   DateTime? @db.Timestamp(0)
+  unsubscribed_at DateTime? @db.Timestamp(0)
+  created_at      DateTime? @db.Timestamp(0)
+  updated_at      DateTime? @db.Timestamp(0)
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model topups {
+  id          BigInt         @id @default(autoincrement()) @db.UnsignedBigInt
+  customer_id BigInt         @db.UnsignedBigInt
+  amount      Decimal        @db.Decimal(18, 2)
+  gateway     topups_gateway
+  gateway_ref String?
+  status      topups_status  @default(pending)
+  created_at  DateTime?      @db.Timestamp(0)
+  updated_at  DateTime?      @db.Timestamp(0)
+  customers   customers      @relation(fields: [customer_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "topups_customer_id_foreign")
+
+  @@index([customer_id, status], map: "topups_customer_id_status_index")
+}
+
+model untitled_table_58 {
+  id Int @id @default(autoincrement())
+}
+
+model users {
+  id                BigInt     @id @default(autoincrement()) @db.UnsignedBigInt
+  name              String     @db.VarChar(255)
+  email             String     @unique(map: "users_email_unique") @db.VarChar(255)
+  email_verified_at DateTime?  @db.Timestamp(0)
+  password          String     @db.VarChar(255)
+  remember_token    String?    @db.VarChar(100)
+  created_at        DateTime?  @db.Timestamp(0)
+  updated_at        DateTime?  @db.Timestamp(0)
+  articles          articles[]
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model vendor_listings {
+  id                  BigInt                    @id @default(autoincrement()) @db.UnsignedBigInt
+  shop_id             BigInt                    @db.UnsignedBigInt
+  product_variant_id  BigInt                    @db.UnsignedBigInt
+  condition           vendor_listings_condition @default(new)
+  price               Decimal                   @db.Decimal(18, 2)
+  promo_price         Decimal?                  @db.Decimal(18, 2)
+  promo_ends_at       DateTime?                 @db.DateTime(0)
+  qty_available       Int                       @default(0)
+  min_order_qty       Int                       @default(1)
+  status              vendor_listings_status    @default(active)
+  created_at          DateTime?                 @db.Timestamp(0)
+  updated_at          DateTime?                 @db.Timestamp(0)
+  deleted_at          DateTime?                 @db.Timestamp(0)
+  cart_items          cart_items[]
+  inventory_movements inventory_movements[]
+  order_items         order_items[]
+  product_variants    product_variants          @relation(fields: [product_variant_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "vendor_listings_product_variant_id_foreign")
+  shops               shops                     @relation(fields: [shop_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "vendor_listings_shop_id_foreign")
+  wishlist_items      wishlist_items[]
+
+  @@unique([shop_id, product_variant_id], map: "vendor_listings_shop_id_product_variant_id_unique")
+  @@index([product_variant_id], map: "vendor_listings_product_variant_id_foreign")
+  @@index([shop_id, status], map: "vendor_listings_shop_id_status_index")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model vendors {
+  id           BigInt         @id @default(autoincrement()) @db.UnsignedBigInt
+  customer_id  BigInt         @db.UnsignedBigInt
+  company_name String
+  npwp         String?        @db.VarChar(64)
+  phone        String?        @db.VarChar(50)
+  status       vendors_status @default(pending)
+  created_at   DateTime?      @db.Timestamp(0)
+  updated_at   DateTime?      @db.Timestamp(0)
+  shops        shops[]
+  customers    customers      @relation(fields: [customer_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "vendors_customer_id_foreign")
+
+  @@index([customer_id, status], map: "vendors_customer_id_status_index")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model wallet_accounts {
+  id             BigInt                     @id @default(autoincrement()) @db.UnsignedBigInt
+  owner_type     wallet_accounts_owner_type
+  owner_id       BigInt                     @db.UnsignedBigInt
+  currency       String                     @default("IDR") @db.Char(3)
+  balance        Decimal                    @default(0.00) @db.Decimal(18, 2)
+  status         wallet_accounts_status     @default(active)
+  created_at     DateTime?                  @db.Timestamp(0)
+  updated_at     DateTime?                  @db.Timestamp(0)
+  escrows        escrows[]
+  ledger_entries ledger_entries[]
+  payouts        payouts[]
+  withdrawals    withdrawals[]
+
+  @@index([owner_type, owner_id], map: "wallet_accounts_owner_type_owner_id_index")
+}
+
+model web_pages {
+  id               BigInt                @id @default(autoincrement()) @db.UnsignedBigInt
+  name             String                @db.VarChar(120)
+  slug             String                @unique(map: "web_pages_slug_unique") @db.VarChar(160)
+  path             String                @unique(map: "web_pages_path_unique") @db.VarChar(255)
+  route_name       String?
+  position         Int                   @default(0) @db.UnsignedInt
+  layout           web_pages_layout      @default(footer)
+  schema_type      web_pages_schema_type @default(tentang_kami)
+  content          Json?
+  seo_title        String?               @db.VarChar(60)
+  meta_description String?               @db.VarChar(160)
+  meta_keywords    Json?
+  noindex          Boolean               @default(false)
+  nofollow         Boolean               @default(false)
+  is_active        Boolean               @default(true)
+  excerpt          String?               @db.Text
+  created_at       DateTime?             @db.Timestamp(0)
+  updated_at       DateTime?             @db.Timestamp(0)
+  deleted_at       DateTime?             @db.Timestamp(0)
+
+  @@index([is_active, position], map: "web_pages_is_active_position_index")
+  @@index([schema_type], map: "web_pages_schema_type_index")
+}
+
+model wishlist_items {
+  id                BigInt          @id @default(autoincrement()) @db.UnsignedBigInt
+  wishlist_id       BigInt          @db.UnsignedBigInt
+  vendor_listing_id BigInt          @db.UnsignedBigInt
+  created_at        DateTime?       @db.Timestamp(0)
+  updated_at        DateTime?       @db.Timestamp(0)
+  vendor_listings   vendor_listings @relation(fields: [vendor_listing_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "wishlist_items_vendor_listing_id_foreign")
+  wishlists         wishlists       @relation(fields: [wishlist_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "wishlist_items_wishlist_id_foreign")
+
+  @@unique([wishlist_id, vendor_listing_id], map: "wishlist_items_wishlist_id_vendor_listing_id_unique")
+  @@index([vendor_listing_id], map: "wishlist_items_vendor_listing_id_index")
+  @@index([wishlist_id], map: "wishlist_items_wishlist_id_index")
+}
+
+model wishlists {
+  id             BigInt           @id @default(autoincrement()) @db.UnsignedBigInt
+  customer_id    BigInt           @db.UnsignedBigInt
+  created_at     DateTime?        @db.Timestamp(0)
+  updated_at     DateTime?        @db.Timestamp(0)
+  wishlist_items wishlist_items[]
+  customers      customers        @relation(fields: [customer_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "wishlists_customer_id_foreign")
+
+  @@index([customer_id], map: "wishlists_customer_id_index")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model withdrawals {
+  id                BigInt             @id @default(autoincrement()) @db.UnsignedBigInt
+  wallet_account_id BigInt             @db.UnsignedBigInt
+  amount            Decimal            @db.Decimal(18, 2)
+  bank_code         String             @db.VarChar(20)
+  account_number    String             @db.VarChar(64)
+  account_name      String
+  status            withdrawals_status @default(requested)
+  created_at        DateTime?          @db.Timestamp(0)
+  updated_at        DateTime?          @db.Timestamp(0)
+  wallet_accounts   wallet_accounts    @relation(fields: [wallet_account_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "withdrawals_wallet_account_id_foreign")
+
+  @@index([wallet_account_id, status], map: "withdrawals_wallet_account_id_status_index")
+}
+
+enum ledger_transactions_type {
+  topup
+  purchase_hold
+  purchase_capture
+  refund
+  payout
+  withdrawal
+  reversal
+  fee_capture
+}
+
+enum media_owner_type {
+  product
+  variant
+  shop
+}
+
+enum product_accessories_accessory_type {
+  atomizer
+  tank
+  cartridge
+  coil
+  cotton
+  battery
+  charger
+  tools
+  replacement_pod
+}
+
+enum product_devices_form_factor {
+  mod
+  pod_system
+  pod_refillable
+  disposable
+  aio
+}
+
+enum product_liquids_intended_device {
+  mod
+  pod
+  both
+}
+
+enum wallet_accounts_owner_type {
+  customer
+  shop
+  platform
+  escrow
+}
+
+enum age_checks_method {
+  kyc
+  selfie_liveness
+  manual
+}
+
+enum coupons_type {
+  percent
+  amount
+}
+
+enum inventory_movements_type {
+  init
+  purchase_in
+  manual_adjust
+  order_reserve
+  order_release
+  shipment
+  return
+}
+
+enum kyc_profiles_id_type {
+  ktp
+  passport
+  other
+}
+
+enum ledger_transactions_status {
+  pending
+  posted
+  void
+}
+
+enum product_accessories_atomizer_type {
+  rda
+  rta
+  rdta
+  tank
+}
+
+enum product_devices_battery_type {
+  internal
+  external
+}
+
+enum product_liquids_flavor_family {
+  fruit
+  drink
+  dessert
+  mint_ice
+  tobacco
+  other
+}
+
+enum age_checks_result {
+  pass
+  fail
+}
+
+enum ledger_entries_direction {
+  debit
+  credit
+}
+
+enum product_relations_relation_type {
+  compatible_with
+  uses
+  replacement_for
+  recommended_with
+}
+
+enum products_type {
+  device
+  liquid
+  accessory
+}
+
+enum returns_status {
+  requested
+  approved
+  rejected
+  received
+  refunded
+}
+
+enum topups_gateway {
+  va
+  qris
+  cc
+  bank_transfer
+}
+
+enum vendor_listings_condition {
+  new
+  refurbished
+}
+
+enum coupons_applies_to {
+  platform
+  shop
+}
+
+enum escrows_status {
+  held
+  released
+  refunded
+  partial_released
+}
+
+enum product_devices_external_battery_format {
+  battery_18650 @map("18650")
+  battery_20700 @map("20700")
+  battery_21700 @map("21700")
+}
+
+enum kyc_profiles_status {
+  pending
+  verified
+  rejected
+}
+
+enum refunds_status {
+  pending
+  approved
+  rejected
+  paid
+}
+
+enum topups_status {
+  pending
+  paid
+  failed
+}
+
+enum vendors_status {
+  pending
+  active
+  suspended
+}
+
+enum wallet_accounts_status {
+  active
+  suspended
+}
+
+enum payouts_status {
+  scheduled
+  paid
+  failed
+}
+
+enum web_pages_layout {
+  topbar
+  navbar
+  footer
+}
+
+enum withdrawals_status {
+  requested
+  processing
+  paid
+  rejected
+}
+
+enum customers_status {
+  active
+  suspended
+}
+
+enum mlm_members_status {
+  active
+  inactive
+  suspended
+}
+
+enum product_devices_charger_type {
+  type_c      @map("type-c")
+  micro_usb   @map("micro-usb")
+  proprietary
+}
+
+enum product_variants_nicotine_type {
+  freebase
+  salt
+}
+
+enum shipments_status {
+  pending
+  shipped
+  delivered
+  returned
+  lost
+}
+
+enum shops_status {
+  open
+  closed
+  suspended
+}
+
+enum web_pages_schema_type {
+  tentang_kami  @map("tentang-kami")
+  fitur
+  berita
+  karier
+  layanan
+  tim_kami      @map("tim-kami")
+  kemitraan
+  faq
+  blog
+  pusat_bantuan @map("pusat-bantuan")
+  masukan
+  kontak
+  aksesibilitas
+  syarat
+  privasi
+  cookie
+}
+
+enum mlm_commissions_status {
+  pending
+  approved
+  paid
+  cancelled
+}
+
+enum order_shops_status {
+  awaiting_payment
+  awaiting_fulfillment
+  shipped
+  delivered
+  cancelled
+  refunded
+}
+
+enum vendor_listings_status {
+  active
+  inactive
+  out_of_stock
+  banned
+}
+
+enum orders_payment_method {
+  wallet
+  gateway
+  cod
+}
+
+enum coupons_status {
+  active
+  inactive
+}
+
+enum orders_payment_status {
+  unpaid
+  paid
+  refunded
+  partial_refunded
+}
+
+enum orders_status {
+  pending
+  processing
+  completed
+  cancelled
+}
+
+enum articles_status {
+  draft
+  scheduled
+  published
+}
